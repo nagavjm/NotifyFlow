@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Provision NotifyFlow Azure Service Bus Topic and Subscriptions
+# Usage: ./servicebus-topology.azcli <resource-group> <servicebus-namespace>
+
+set -euo pipefail
+
+RESOURCE_GROUP="${1:?Resource group name required}"
+NAMESPACE="${2:?Service Bus namespace required}"
+TOPIC_NAME="notification-events"
+
+az servicebus topic create \
+  --resource-group "$RESOURCE_GROUP" \
+  --namespace-name "$NAMESPACE" \
+  --name "$TOPIC_NAME" \
+  --enable-duplicate-detection true \
+  --duplicate-detection-history-time-window PT10M
+
+# Primary Email Worker subscription
+az servicebus topic subscription create \
+  --resource-group "$RESOURCE_GROUP" \
+  --namespace-name "$NAMESPACE" \
+  --topic-name "$TOPIC_NAME" \
+  --name "email-subscription" \
+  --max-delivery-count 5 \
+  --lock-duration PT1M \
+  --dead-lettering-on-message-expiration true
+
+# Optional independent Audit subscription (receives its own copy of events)
+az servicebus topic subscription create \
+  --resource-group "$RESOURCE_GROUP" \
+  --namespace-name "$NAMESPACE" \
+  --topic-name "$TOPIC_NAME" \
+  --name "audit-subscription" \
+  --max-delivery-count 5 \
+  --lock-duration PT1M \
+  --dead-lettering-on-message-expiration true

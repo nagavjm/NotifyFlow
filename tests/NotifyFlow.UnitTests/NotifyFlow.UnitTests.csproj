@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\Services\EmployeeService\NotifyFlow.Employee.Infrastructure\NotifyFlow.Employee.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Services\ProductService\NotifyFlow.Product.Infrastructure\NotifyFlow.Product.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Services\TicketService\NotifyFlow.Ticket.Infrastructure\NotifyFlow.Ticket.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\EmailService\NotifyFlow.Email.Infrastructure\NotifyFlow.Email.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

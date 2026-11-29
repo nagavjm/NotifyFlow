@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using NotifyFlow.Common.Messaging;
 using NotifyFlow.Common.Outbox;
 using NotifyFlow.Employee.Application.Services;
 using NotifyFlow.Employee.Domain.Interfaces;
@@ -20,7 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EfEmployeeRepository>();
         services.AddScoped<IEmployeeEventPublisher, OutboxEmployeeEventPublisher>();
 
-        services.TryAddScoped<ITopicMessageTransport, LoggingTopicMessageTransport>();
+        services.AddNotifyFlowTopicTransport(configuration);
         services.AddScoped<OutboxProcessor<EmployeeDbContext>>();
         services.AddHostedService<OutboxPublisherBackgroundService<EmployeeDbContext>>();
 
