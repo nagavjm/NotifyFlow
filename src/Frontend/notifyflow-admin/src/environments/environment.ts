@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiGatewayUrl: 'http://localhost:5000/api'
+  apiGatewayUrl: 'http://localhost:5200/api'
 };

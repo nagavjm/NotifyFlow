@@ -10,7 +10,7 @@ $services = @(
     @{ Name = "Ticket.API (:5103)";   Path = "src/Services/TicketService/NotifyFlow.Ticket.API" },
     @{ Name = "Email.API (:5104)";    Path = "src/Services/EmailService/NotifyFlow.Email.API" },
     @{ Name = "Email.Worker";         Path = "src/Services/EmailService/NotifyFlow.Email.Worker" },
-    @{ Name = "ApiGateway (:5000)";   Path = "src/ApiGateway/NotifyFlow.ApiGateway" }
+    @{ Name = "ApiGateway (:5200)";   Path = "src/ApiGateway/NotifyFlow.ApiGateway" }
 )
 
 Write-Host "Building NotifyFlow.sln..." -ForegroundColor Cyan
@@ -27,5 +27,5 @@ Write-Host "Starting Angular UI (:4200)..." -ForegroundColor Yellow
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$uiDir'; npm start"
 
 Write-Host "`nAll NotifyFlow services launched!" -ForegroundColor Cyan
-Write-Host "  Gateway : http://localhost:5000"
+Write-Host "  Gateway : http://localhost:5200"
 Write-Host "  Admin UI: http://localhost:4200"
