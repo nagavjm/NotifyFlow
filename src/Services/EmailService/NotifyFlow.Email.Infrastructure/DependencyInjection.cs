@@ -5,6 +5,9 @@ using NotifyFlow.Common.Messaging;
 using NotifyFlow.Email.Application.Interfaces;
 using NotifyFlow.Email.Infrastructure.Messaging;
 using NotifyFlow.Email.Infrastructure.Persistence;
+using NotifyFlow.Email.Infrastructure.Providers;
+using NotifyFlow.Email.Infrastructure.Services;
+using NotifyFlow.Email.Infrastructure.Templates;
 
 namespace NotifyFlow.Email.Infrastructure;
 
@@ -17,6 +20,27 @@ public static class DependencyInjection
         services.AddDbContext<EmailDbContext>(options => options.UseSqlServer(connectionString));
 
         services.Configure<ServiceBusOptions>(configuration.GetSection(ServiceBusOptions.SectionName));
+        var brevoSection = configuration.GetSection(BrevoOptions.SectionName);
+        services.Configure<BrevoOptions>(brevoSection);
+
+        var useMock = brevoSection.GetValue("UseMockProvider", true);
+        if (useMock)
+        {
+            services.AddScoped<IEmailProvider, MockEmailProvider>();
+        }
+        else
+        {
+            services.AddHttpClient<IEmailProvider, BrevoEmailProvider>((sp, client) =>
+            {
+                var opts = brevoSection.Get<BrevoOptions>() ?? new BrevoOptions();
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(opts.TimeoutSeconds);
+            });
+        }
+
+        services.AddSingleton<ITemplateEngine, ScribanTemplateEngine>();
+        services.AddScoped<ITemplateService, TemplateService>();
+        services.AddScoped<IEmailQueryService, EmailQueryService>();
         services.AddScoped<IEmailEventHandler, IdempotentEmailEventHandler>();
         services.AddScoped<IServiceBusDlqService, ServiceBusDlqService>();
 
