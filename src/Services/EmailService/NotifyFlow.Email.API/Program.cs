@@ -1,6 +1,8 @@
 using NotifyFlow.Common.Extensions;
 using NotifyFlow.Common.Middleware;
 using NotifyFlow.Email.Infrastructure;
+using NotifyFlow.Email.Infrastructure.Persistence;
+using NotifyFlow.Email.Infrastructure.Templates;
 using NotifyFlow.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +16,12 @@ builder.Services.AddNotifyFlowJwtAuth(builder.Configuration);
 builder.Services.AddEmailInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<EmailDbContext>();
+    await DefaultTemplateSeeder.SeedDefaultsAsync(db);
+}
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<GlobalExceptionMiddleware>();
