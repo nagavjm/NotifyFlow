@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\NotifyFlow.Ticket.Application\NotifyFlow.Ticket.Application.csproj" />
+    <ProjectReference Include="..\NotifyFlow.Ticket.Domain\NotifyFlow.Ticket.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Shared\NotifyFlow.Common\NotifyFlow.Common.csproj" />
+    <ProjectReference Include="..\..\..\Shared\NotifyFlow.Messaging.Contracts\NotifyFlow.Messaging.Contracts.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

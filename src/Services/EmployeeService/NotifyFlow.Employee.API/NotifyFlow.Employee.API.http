@@ -1,0 +1,6 @@
+@NotifyFlow.Employee.API_HostAddress = http://localhost:5009
+
+GET {{NotifyFlow.Employee.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

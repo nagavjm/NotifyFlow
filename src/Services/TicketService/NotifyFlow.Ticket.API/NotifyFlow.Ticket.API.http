@@ -1,0 +1,6 @@
+@NotifyFlow.Ticket.API_HostAddress = http://localhost:5193
+
+GET {{NotifyFlow.Ticket.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

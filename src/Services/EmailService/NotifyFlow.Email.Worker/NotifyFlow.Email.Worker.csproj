@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-NotifyFlow.Email.Worker-3cd7781b-5b7d-4c8d-8276-d5a54c5c94d9</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NotifyFlow.Email.Application\NotifyFlow.Email.Application.csproj" />
+    <ProjectReference Include="..\NotifyFlow.Email.Infrastructure\NotifyFlow.Email.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Shared\NotifyFlow.Common\NotifyFlow.Common.csproj" />
+    <ProjectReference Include="..\..\..\Shared\NotifyFlow.Observability\NotifyFlow.Observability.csproj" />
+  </ItemGroup>
+</Project>
