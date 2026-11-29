@@ -155,7 +155,7 @@ public static class DefaultTemplateSeeder
                 Version = 1,
                 Name = "Product Created Notification",
                 SubjectTemplate = "New Product Created: {{ productName }} ({{ sku }})",
-                HtmlTemplate = "<h2>Product Created</h2><p><strong>{{ productName }}</strong> (SKU: {{ sku }}) is now listed at \${{ price }}.</p>",
+                HtmlTemplate = "<h2>Product Created</h2><p><strong>{{ productName }}</strong> (SKU: {{ sku }}) is now listed at ${{ price }}.</p>",
                 TextTemplate = "Product Created: {{ productName }} (SKU: {{ sku }}) at ${{ price }}.",
                 IsActive = true,
                 CreatedBy = "System"

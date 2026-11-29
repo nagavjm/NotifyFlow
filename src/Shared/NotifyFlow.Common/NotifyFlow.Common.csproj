@@ -15,4 +15,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\NotifyFlow.Messaging.Contracts\NotifyFlow.Messaging.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>
