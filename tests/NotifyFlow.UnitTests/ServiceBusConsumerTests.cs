@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NotifyFlow.Email.Application.Interfaces;
 using NotifyFlow.Email.Domain.Enums;
 using NotifyFlow.Email.Infrastructure.Messaging;
 using NotifyFlow.Email.Infrastructure.Persistence;
 using NotifyFlow.Email.Infrastructure.Providers;
+using NotifyFlow.Email.Infrastructure.Quota;
 using NotifyFlow.Email.Infrastructure.Templates;
 using NotifyFlow.Messaging.Contracts.Constants;
 using NotifyFlow.Messaging.Contracts.Events;
@@ -23,15 +25,19 @@ public sealed class ServiceBusConsumerTests
         return db;
     }
 
+    private static IdempotentEmailEventHandler CreateHandler(EmailDbContext db) =>
+        new(
+            db,
+            new ScribanTemplateEngine(),
+            new MockEmailProvider(NullLogger<MockEmailProvider>.Instance),
+            new ProviderQuotaMonitor(db, Options.Create(new QuotaOptions()), NullLogger<ProviderQuotaMonitor>.Instance),
+            NullLogger<IdempotentEmailEventHandler>.Instance);
+
     [Fact]
     public async Task HandleAsync_ValidEvent_RendersSendsAndMarksSubmitted()
     {
         await using var db = await CreateSeededEmailDbAsync(nameof(HandleAsync_ValidEvent_RendersSendsAndMarksSubmitted));
-        var handler = new IdempotentEmailEventHandler(
-            db,
-            new ScribanTemplateEngine(),
-            new MockEmailProvider(NullLogger<MockEmailProvider>.Instance),
-            NullLogger<IdempotentEmailEventHandler>.Instance);
+        var handler = CreateHandler(db);
 
         var @event = new EmailRequestedEvent
         {
@@ -59,11 +65,7 @@ public sealed class ServiceBusConsumerTests
     public async Task HandleAsync_DuplicateMessageDelivery_CompletesWithoutDuplicatingEmailRequest()
     {
         await using var db = await CreateSeededEmailDbAsync(nameof(HandleAsync_DuplicateMessageDelivery_CompletesWithoutDuplicatingEmailRequest));
-        var handler = new IdempotentEmailEventHandler(
-            db,
-            new ScribanTemplateEngine(),
-            new MockEmailProvider(NullLogger<MockEmailProvider>.Instance),
-            NullLogger<IdempotentEmailEventHandler>.Instance);
+        var handler = CreateHandler(db);
 
         var @event = new EmailRequestedEvent
         {
@@ -90,11 +92,7 @@ public sealed class ServiceBusConsumerTests
     public async Task HandleAsync_InvalidEventPayload_ReturnsDeadLetter()
     {
         await using var db = await CreateSeededEmailDbAsync(nameof(HandleAsync_InvalidEventPayload_ReturnsDeadLetter));
-        var handler = new IdempotentEmailEventHandler(
-            db,
-            new ScribanTemplateEngine(),
-            new MockEmailProvider(NullLogger<MockEmailProvider>.Instance),
-            NullLogger<IdempotentEmailEventHandler>.Instance);
+        var handler = CreateHandler(db);
 
         var invalid = new EmailRequestedEvent
         {

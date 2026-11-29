@@ -7,6 +7,9 @@ using NotifyFlow.Email.Domain.Enums;
 using NotifyFlow.Email.Infrastructure.Persistence;
 using NotifyFlow.Messaging.Contracts.Constants;
 using NotifyFlow.Messaging.Contracts.Events;
+using Polly;
+using Polly.CircuitBreaker;
+using Polly.Retry;
 
 namespace NotifyFlow.Email.Infrastructure.Messaging;
 
@@ -15,18 +18,51 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
     private readonly EmailDbContext _dbContext;
     private readonly ITemplateEngine _templateEngine;
     private readonly IEmailProvider _emailProvider;
+    private readonly IProviderQuotaMonitor _quotaMonitor;
     private readonly ILogger<IdempotentEmailEventHandler> _logger;
+    private readonly ResiliencePipeline<EmailSendResult> _resiliencePipeline;
 
     public IdempotentEmailEventHandler(
         EmailDbContext dbContext,
         ITemplateEngine templateEngine,
         IEmailProvider emailProvider,
+        IProviderQuotaMonitor quotaMonitor,
         ILogger<IdempotentEmailEventHandler> logger)
     {
         _dbContext = dbContext;
         _templateEngine = templateEngine;
         _emailProvider = emailProvider;
+        _quotaMonitor = quotaMonitor;
         _logger = logger;
+
+        _resiliencePipeline = new ResiliencePipelineBuilder<EmailSendResult>()
+            .AddRetry(new RetryStrategyOptions<EmailSendResult>
+            {
+                MaxRetryAttempts = 2,
+                BackoffType = DelayBackoffType.Exponential,
+                UseJitter = true,
+                Delay = TimeSpan.FromSeconds(1),
+                ShouldHandle = new PredicateBuilder<EmailSendResult>()
+                    .HandleResult(r => r.Outcome is ProviderOutcomeType.TransientFailure or ProviderOutcomeType.RateLimited),
+                DelayGenerator = args =>
+                {
+                    if (args.Outcome.Result?.RetryAfterSeconds is { } retryAfter and > 0)
+                    {
+                        return ValueTask.FromResult<TimeSpan?>(TimeSpan.FromSeconds(Math.Min(retryAfter, 30)));
+                    }
+                    return ValueTask.FromResult<TimeSpan?>(null);
+                }
+            })
+            .AddCircuitBreaker(new CircuitBreakerStrategyOptions<EmailSendResult>
+            {
+                FailureRatio = 0.5,
+                MinimumThroughput = 10,
+                SamplingDuration = TimeSpan.FromSeconds(30),
+                BreakDuration = TimeSpan.FromSeconds(30),
+                ShouldHandle = new PredicateBuilder<EmailSendResult>()
+                    .HandleResult(r => r.Outcome is ProviderOutcomeType.TransientFailure or ProviderOutcomeType.RateLimited)
+            })
+            .Build();
     }
 
     public async Task<EmailHandlingResult> HandleAsync(
@@ -101,27 +137,37 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                 RenderedSubject = rendered.Subject,
                 RenderedHtml = rendered.HtmlBody,
                 RenderedText = rendered.TextBody,
-                Status = EmailStatus.Processing,
+                Status = EmailStatus.Pending,
                 CorrelationId = @event.CorrelationId,
                 CreatedAtUtc = @event.CreatedAtUtc
             };
             _dbContext.EmailRequests.Add(emailRequest);
-        }
-        else
-        {
-            emailRequest.Status = EmailStatus.Processing;
-            emailRequest.RenderedSubject = rendered.Subject;
-            emailRequest.RenderedHtml = rendered.HtmlBody;
-            emailRequest.RenderedText = rendered.TextBody;
-            emailRequest.UpdatedAtUtc = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        // 6. Persist Sending attempt BEFORE calling external provider
+        // 6. Reserve daily quota atomically (defer if limit reached)
+        var quota = await _quotaMonitor.TryReserveAsync(emailRequest.Id, cancellationToken);
+        if (!quota.Granted || quota.ReservationId is null)
+        {
+            emailRequest.Status = EmailStatus.Deferred;
+            emailRequest.LastError = quota.Reason;
+            emailRequest.UpdatedAtUtc = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return new EmailHandlingResult(MessageDisposition.Abandon, "QuotaLimitReached", quota.Reason);
+        }
+
+        // 7. Persist Sending attempt BEFORE calling external provider
+        emailRequest.Status = EmailStatus.Processing;
+        emailRequest.RenderedSubject = rendered.Subject;
+        emailRequest.RenderedHtml = rendered.HtmlBody;
+        emailRequest.RenderedText = rendered.TextBody;
+        emailRequest.UpdatedAtUtc = DateTime.UtcNow;
+
         var attemptId = Guid.NewGuid().ToString("N");
         var attempt = new EmailProviderAttempt
         {
             AttemptId = attemptId,
-            EmailRequest = emailRequest,
+            EmailRequestId = emailRequest.Id,
             ProviderName = _emailProvider.ProviderName,
             Status = AttemptStatus.Sending,
             CorrelationId = @event.CorrelationId,
@@ -130,16 +176,34 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
         _dbContext.EmailProviderAttempts.Add(attempt);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        // 7. Call Email Provider
-        var sendResult = await _emailProvider.SendAsync(new EmailSendRequest(
-            emailRequest.EmailRequestId,
-            attemptId,
-            emailRequest.RecipientEmail,
-            rendered.Subject,
-            rendered.HtmlBody,
-            rendered.TextBody,
-            emailRequest.SourceService,
-            emailRequest.CorrelationId), cancellationToken);
+        // 8. Call Email Provider through Polly retry + circuit breaker
+        EmailSendResult sendResult;
+        try
+        {
+            sendResult = await _resiliencePipeline.ExecuteAsync(
+                async ct => await _emailProvider.SendAsync(new EmailSendRequest(
+                    emailRequest.EmailRequestId,
+                    attemptId,
+                    emailRequest.RecipientEmail,
+                    rendered.Subject,
+                    rendered.HtmlBody,
+                    rendered.TextBody,
+                    emailRequest.SourceService,
+                    emailRequest.CorrelationId), ct),
+                cancellationToken);
+        }
+        catch (BrokenCircuitException ex)
+        {
+            await _quotaMonitor.ReleaseAsync(quota.ReservationId, cancellationToken);
+            attempt.Status = AttemptStatus.TransientFailed;
+            attempt.CompletedAtUtc = DateTime.UtcNow;
+            attempt.ErrorMessage = ex.Message;
+            emailRequest.Status = EmailStatus.Deferred;
+            emailRequest.RetryCount += 1;
+            emailRequest.LastError = "Circuit breaker open for email provider.";
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return new EmailHandlingResult(MessageDisposition.Abandon, "CircuitBreakerOpen", ex.Message);
+        }
 
         attempt.CompletedAtUtc = DateTime.UtcNow;
         attempt.HttpStatusCode = sendResult.HttpStatusCode;
@@ -150,6 +214,7 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
         switch (sendResult.Outcome)
         {
             case ProviderOutcomeType.Succeeded:
+                await _quotaMonitor.CommitAsync(quota.ReservationId, cancellationToken);
                 attempt.Status = AttemptStatus.Succeeded;
                 emailRequest.Status = EmailStatus.Submitted;
                 emailRequest.ProviderMessageId = sendResult.ProviderMessageId;
@@ -164,7 +229,7 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                 });
                 _dbContext.EmailAuditLogs.Add(new EmailAuditLog
                 {
-                    EmailRequest = emailRequest,
+                    EmailRequestId = emailRequest.Id,
                     Action = "Submitted",
                     PreviousStatus = EmailStatus.Processing.ToString(),
                     NewStatus = EmailStatus.Submitted.ToString(),
@@ -175,7 +240,8 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                 return new EmailHandlingResult(MessageDisposition.Complete);
 
             case ProviderOutcomeType.Ambiguous:
-                // Never blindly resend on ambiguous outcome; mark Unknown and await webhook/reconciliation
+                // Never release quota or blindly resend on ambiguous outcome
+                await _quotaMonitor.HoldForAmbiguousAsync(quota.ReservationId, cancellationToken);
                 attempt.Status = AttemptStatus.Ambiguous;
                 emailRequest.Status = EmailStatus.Unknown;
                 emailRequest.LastError = sendResult.ErrorMessage;
@@ -189,7 +255,7 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                 });
                 _dbContext.EmailAuditLogs.Add(new EmailAuditLog
                 {
-                    EmailRequest = emailRequest,
+                    EmailRequestId = emailRequest.Id,
                     Action = "MarkedUnknown",
                     PreviousStatus = EmailStatus.Processing.ToString(),
                     NewStatus = EmailStatus.Unknown.ToString(),
@@ -200,6 +266,7 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                 return new EmailHandlingResult(MessageDisposition.Complete, "AmbiguousOutcome");
 
             case ProviderOutcomeType.PermanentFailure:
+                await _quotaMonitor.ReleaseAsync(quota.ReservationId, cancellationToken);
                 attempt.Status = AttemptStatus.PermanentFailed;
                 emailRequest.Status = EmailStatus.Failed;
                 emailRequest.LastError = sendResult.ErrorMessage;
@@ -207,8 +274,10 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 return new EmailHandlingResult(MessageDisposition.DeadLetter, "PermanentProviderFailure", sendResult.ErrorMessage);
 
-            default: // TransientFailure or RateLimited
+            default:
+                await _quotaMonitor.ReleaseAsync(quota.ReservationId, cancellationToken);
                 attempt.Status = AttemptStatus.TransientFailed;
+                emailRequest.Status = EmailStatus.Deferred;
                 emailRequest.RetryCount += 1;
                 emailRequest.LastError = sendResult.ErrorMessage;
                 emailRequest.UpdatedAtUtc = DateTime.UtcNow;

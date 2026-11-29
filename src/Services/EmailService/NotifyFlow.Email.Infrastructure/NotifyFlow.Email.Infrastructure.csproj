@@ -10,6 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
+    <PackageReference Include="Polly" Version="8.9.1" />
     <PackageReference Include="Scriban" Version="7.6.1" />
   </ItemGroup>
 

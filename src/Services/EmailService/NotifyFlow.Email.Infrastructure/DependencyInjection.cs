@@ -6,8 +6,11 @@ using NotifyFlow.Email.Application.Interfaces;
 using NotifyFlow.Email.Infrastructure.Messaging;
 using NotifyFlow.Email.Infrastructure.Persistence;
 using NotifyFlow.Email.Infrastructure.Providers;
+using NotifyFlow.Email.Infrastructure.Quota;
+using NotifyFlow.Email.Infrastructure.Reconciliation;
 using NotifyFlow.Email.Infrastructure.Services;
 using NotifyFlow.Email.Infrastructure.Templates;
+using NotifyFlow.Email.Infrastructure.Webhooks;
 
 namespace NotifyFlow.Email.Infrastructure;
 
@@ -20,6 +23,7 @@ public static class DependencyInjection
         services.AddDbContext<EmailDbContext>(options => options.UseSqlServer(connectionString));
 
         services.Configure<ServiceBusOptions>(configuration.GetSection(ServiceBusOptions.SectionName));
+        services.Configure<QuotaOptions>(configuration.GetSection(QuotaOptions.SectionName));
         var brevoSection = configuration.GetSection(BrevoOptions.SectionName);
         services.Configure<BrevoOptions>(brevoSection);
 
@@ -41,6 +45,10 @@ public static class DependencyInjection
         services.AddSingleton<ITemplateEngine, ScribanTemplateEngine>();
         services.AddScoped<ITemplateService, TemplateService>();
         services.AddScoped<IEmailQueryService, EmailQueryService>();
+        services.AddScoped<IProviderQuotaMonitor, ProviderQuotaMonitor>();
+        services.AddScoped<IBrevoWebhookService, BrevoWebhookService>();
+        services.AddScoped<IUnknownReconciliationService, UnknownReconciliationService>();
+        services.AddScoped<IAdminDashboardService, AdminDashboardService>();
         services.AddScoped<IEmailEventHandler, IdempotentEmailEventHandler>();
         services.AddScoped<IServiceBusDlqService, ServiceBusDlqService>();
 
