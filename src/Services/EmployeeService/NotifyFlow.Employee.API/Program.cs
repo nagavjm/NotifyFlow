@@ -13,7 +13,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddNotifyFlowJwtAuth(builder.Configuration);
 builder.Services.AddEmployeeApplication();
-builder.Services.AddEmployeeInfrastructure();
+builder.Services.AddEmployeeInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 

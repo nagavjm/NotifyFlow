@@ -13,7 +13,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddNotifyFlowJwtAuth(builder.Configuration);
 builder.Services.AddTicketApplication();
-builder.Services.AddTicketInfrastructure();
+builder.Services.AddTicketInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 

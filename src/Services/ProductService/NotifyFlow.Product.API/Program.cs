@@ -13,7 +13,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddNotifyFlowJwtAuth(builder.Configuration);
 builder.Services.AddProductApplication();
-builder.Services.AddProductInfrastructure();
+builder.Services.AddProductInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
