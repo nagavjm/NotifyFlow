@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notifyflow-config
+  namespace: {{ .Values.namespace }}
+data:
+  ASPNETCORE_ENVIRONMENT: "Docker"
+  ServiceBus__TopicName: {{ .Values.serviceBus.topicName | quote }}
+  ServiceBus__EmailSubscriptionName: {{ .Values.serviceBus.emailSubscriptionName | quote }}
+  Quota__DailyEmailLimit: {{ .Values.quota.dailyEmailLimit | quote }}
+  Quota__SafetyThreshold: {{ .Values.quota.safetyThreshold | quote }}
+  Brevo__BaseUrl: {{ .Values.brevo.baseUrl | quote }}
+  Brevo__SenderEmail: {{ .Values.brevo.senderEmail | quote }}
+  Brevo__SenderName: {{ .Values.brevo.senderName | quote }}
+  Brevo__UseMockProvider: {{ .Values.brevo.useMockProvider | quote }}

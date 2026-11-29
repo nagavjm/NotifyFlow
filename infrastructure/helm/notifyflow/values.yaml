@@ -1,0 +1,52 @@
+namespace: notifyflow
+
+acr:
+  registry: notifyflowacr.azurecr.io
+  tag: latest
+
+quota:
+  dailyEmailLimit: 300
+  safetyThreshold: 270
+
+brevo:
+  baseUrl: https://api.brevo.com/
+  senderEmail: noreply@notifyflow.example.com
+  senderName: NotifyFlow
+  useMockProvider: false
+
+serviceBus:
+  topicName: notification-events
+  emailSubscriptionName: email-subscription
+
+services:
+  apigateway:
+    image: notifyflow-apigateway
+    replicas: 2
+    port: 8080
+  employeeApi:
+    image: notifyflow-employee-api
+    replicas: 2
+    port: 8080
+  productApi:
+    image: notifyflow-product-api
+    replicas: 2
+    port: 8080
+  ticketApi:
+    image: notifyflow-ticket-api
+    replicas: 2
+    port: 8080
+  emailApi:
+    image: notifyflow-email-api
+    replicas: 2
+    port: 8080
+  emailWorker:
+    image: notifyflow-email-worker
+    replicas: 2
+  frontend:
+    image: notifyflow-admin
+    replicas: 2
+    port: 80
+
+ingress:
+  enabled: true
+  host: notifyflow.example.com

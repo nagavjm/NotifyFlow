@@ -1,0 +1,232 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apigateway
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: apigateway
+  template:
+    metadata:
+      labels:
+        app: apigateway
+    spec:
+      containers:
+        - name: apigateway
+          image: <ACR_NAME>.azurecr.io/notifyflow-apigateway:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: notifyflow-config }
+            - secretRef: { name: notifyflow-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: apigateway
+  namespace: notifyflow
+spec:
+  selector: { app: apigateway }
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employee-api
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: employee-api } }
+  template:
+    metadata:
+      labels: { app: employee-api }
+    spec:
+      containers:
+        - name: employee-api
+          image: <ACR_NAME>.azurecr.io/notifyflow-employee-api:latest
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: notifyflow-config }
+            - secretRef: { name: notifyflow-secrets }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: employee-api
+  namespace: notifyflow
+spec:
+  selector: { app: employee-api }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-api
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: product-api } }
+  template:
+    metadata:
+      labels: { app: product-api }
+    spec:
+      containers:
+        - name: product-api
+          image: <ACR_NAME>.azurecr.io/notifyflow-product-api:latest
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: notifyflow-config }
+            - secretRef: { name: notifyflow-secrets }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-api
+  namespace: notifyflow
+spec:
+  selector: { app: product-api }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticket-api
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: ticket-api } }
+  template:
+    metadata:
+      labels: { app: ticket-api }
+    spec:
+      containers:
+        - name: ticket-api
+          image: <ACR_NAME>.azurecr.io/notifyflow-ticket-api:latest
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: notifyflow-config }
+            - secretRef: { name: notifyflow-secrets }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticket-api
+  namespace: notifyflow
+spec:
+  selector: { app: ticket-api }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: email-api
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: email-api } }
+  template:
+    metadata:
+      labels: { app: email-api }
+    spec:
+      containers:
+        - name: email-api
+          image: <ACR_NAME>.azurecr.io/notifyflow-email-api:latest
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: notifyflow-config }
+            - secretRef: { name: notifyflow-secrets }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: email-api
+  namespace: notifyflow
+spec:
+  selector: { app: email-api }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: email-worker
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: email-worker } }
+  template:
+    metadata:
+      labels: { app: email-worker }
+    spec:
+      containers:
+        - name: email-worker
+          image: <ACR_NAME>.azurecr.io/notifyflow-email-worker:latest
+          envFrom:
+            - configMapRef: { name: notifyflow-config }
+            - secretRef: { name: notifyflow-secrets }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifyflow-admin
+  namespace: notifyflow
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: notifyflow-admin } }
+  template:
+    metadata:
+      labels: { app: notifyflow-admin }
+    spec:
+      containers:
+        - name: notifyflow-admin
+          image: <ACR_NAME>.azurecr.io/notifyflow-admin:latest
+          ports: [{ containerPort: 80 }]
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "200m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifyflow-admin
+  namespace: notifyflow
+spec:
+  selector: { app: notifyflow-admin }
+  ports: [{ port: 80, targetPort: 80 }]

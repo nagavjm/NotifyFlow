@@ -1,0 +1,65 @@
+{{- $services := dict "apigateway" .Values.services.apigateway "employee-api" .Values.services.employeeApi "product-api" .Values.services.productApi "ticket-api" .Values.services.ticketApi "email-api" .Values.services.emailApi "notifyflow-admin" .Values.services.frontend }}
+{{- range $name, $cfg := $services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+spec:
+  replicas: {{ $cfg.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.acr.registry }}/{{ $cfg.image }}:{{ $.Values.acr.tag }}"
+          ports:
+            - containerPort: {{ $cfg.port }}
+          envFrom:
+            - configMapRef:
+                name: notifyflow-config
+            - secretRef:
+                name: notifyflow-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+    - port: {{ if eq $name "apigateway" }}80{{ else }}{{ $cfg.port }}{{ end }}
+      targetPort: {{ $cfg.port }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: email-worker
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.services.emailWorker.replicas }}
+  selector:
+    matchLabels:
+      app: email-worker
+  template:
+    metadata:
+      labels:
+        app: email-worker
+    spec:
+      containers:
+        - name: email-worker
+          image: "{{ .Values.acr.registry }}/{{ .Values.services.emailWorker.image }}:{{ .Values.acr.tag }}"
+          envFrom:
+            - configMapRef:
+                name: notifyflow-config
+            - secretRef:
+                name: notifyflow-secrets
