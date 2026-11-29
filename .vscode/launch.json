@@ -71,9 +71,32 @@
       "env": {
         "DOTNET_ENVIRONMENT": "Development"
       }
+    },
+    {
+      "name": "Angular UI (:4200)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "cwd": "${workspaceFolder}/src/Frontend/notifyflow-admin",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
     }
   ],
   "compounds": [
+    {
+      "name": "NotifyFlow: Full Stack (UI + Backend + Worker)",
+      "configurations": [
+        "Employee.API (:5101)",
+        "Product.API (:5102)",
+        "Ticket.API (:5103)",
+        "Email.API (:5104)",
+        "Email.Worker",
+        "ApiGateway (:5000)",
+        "Angular UI (:4200)"
+      ],
+      "stopAll": true
+    },
     {
       "name": "NotifyFlow: Backend + Worker",
       "configurations": [
