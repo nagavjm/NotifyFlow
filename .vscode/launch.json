@@ -98,6 +98,17 @@
       "stopAll": true
     },
     {
+      "name": "NotifyFlow: UI + Business APIs (No Email Service)",
+      "configurations": [
+        "Employee.API (:5101)",
+        "Product.API (:5102)",
+        "Ticket.API (:5103)",
+        "ApiGateway (:5200)",
+        "Angular UI (:4200)"
+      ],
+      "stopAll": true
+    },
+    {
       "name": "NotifyFlow: Backend + Worker",
       "configurations": [
         "Employee.API (:5101)",
