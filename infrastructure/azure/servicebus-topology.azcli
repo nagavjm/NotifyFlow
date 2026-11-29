@@ -23,7 +23,7 @@ az servicebus topic subscription create \
   --name "email-subscription" \
   --max-delivery-count 5 \
   --lock-duration PT1M \
-  --dead-lettering-on-message-expiration true
+  --enable-dead-lettering-on-message-expiration true
 
 # Optional independent Audit subscription (receives its own copy of events)
 az servicebus topic subscription create \
@@ -33,4 +33,4 @@ az servicebus topic subscription create \
   --name "audit-subscription" \
   --max-delivery-count 5 \
   --lock-duration PT1M \
-  --dead-lettering-on-message-expiration true
+  --enable-dead-lettering-on-message-expiration true
