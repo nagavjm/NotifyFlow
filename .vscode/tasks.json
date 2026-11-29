@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-solution",
+      "command": "dotnet",
+      "type": "process",
+      "args": ["build", "${workspaceFolder}/NotifyFlow.sln", "--no-restore"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "start-angular-ui",
+      "type": "shell",
+      "command": "npm start",
+      "options": {
+        "cwd": "${workspaceFolder}/src/Frontend/notifyflow-admin"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

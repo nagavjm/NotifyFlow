@@ -1,0 +1,90 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ApiGateway (:5000)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/src/ApiGateway/NotifyFlow.ApiGateway/bin/Debug/net9.0/NotifyFlow.ApiGateway.dll",
+      "cwd": "${workspaceFolder}/src/ApiGateway/NotifyFlow.ApiGateway",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5000"
+      }
+    },
+    {
+      "name": "Employee.API (:5101)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/src/Services/EmployeeService/NotifyFlow.Employee.API/bin/Debug/net9.0/NotifyFlow.Employee.API.dll",
+      "cwd": "${workspaceFolder}/src/Services/EmployeeService/NotifyFlow.Employee.API",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5101"
+      }
+    },
+    {
+      "name": "Product.API (:5102)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/src/Services/ProductService/NotifyFlow.Product.API/bin/Debug/net9.0/NotifyFlow.Product.API.dll",
+      "cwd": "${workspaceFolder}/src/Services/ProductService/NotifyFlow.Product.API",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5102"
+      }
+    },
+    {
+      "name": "Ticket.API (:5103)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/src/Services/TicketService/NotifyFlow.Ticket.API/bin/Debug/net9.0/NotifyFlow.Ticket.API.dll",
+      "cwd": "${workspaceFolder}/src/Services/TicketService/NotifyFlow.Ticket.API",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5103"
+      }
+    },
+    {
+      "name": "Email.API (:5104)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/src/Services/EmailService/NotifyFlow.Email.API/bin/Debug/net9.0/NotifyFlow.Email.API.dll",
+      "cwd": "${workspaceFolder}/src/Services/EmailService/NotifyFlow.Email.API",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5104"
+      }
+    },
+    {
+      "name": "Email.Worker",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-solution",
+      "program": "${workspaceFolder}/src/Services/EmailService/NotifyFlow.Email.Worker/bin/Debug/net9.0/NotifyFlow.Email.Worker.dll",
+      "cwd": "${workspaceFolder}/src/Services/EmailService/NotifyFlow.Email.Worker",
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "NotifyFlow: Backend + Worker",
+      "configurations": [
+        "Employee.API (:5101)",
+        "Product.API (:5102)",
+        "Ticket.API (:5103)",
+        "Email.API (:5104)",
+        "Email.Worker",
+        "ApiGateway (:5000)"
+      ],
+      "stopAll": true
+    }
+  ]
+}
