@@ -24,22 +24,38 @@ public sealed class ServiceBusDlqService : IServiceBusDlqService
             return [];
         }
 
-        await using var client = new ServiceBusClient(_options.ConnectionString);
-        await using var receiver = client.CreateReceiver(
-            _options.TopicName,
-            _options.EmailSubscriptionName,
-            new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
 
-        var messages = await receiver.PeekMessagesAsync(maxMessages, cancellationToken: cancellationToken);
-        return messages.Select(m => new DeadLetterMessageDto(
-            m.SequenceNumber,
-            m.MessageId,
-            m.CorrelationId,
-            m.DeadLetterReason,
-            m.DeadLetterErrorDescription,
-            m.DeliveryCount,
-            m.EnqueuedTime,
-            m.Body.ToString())).ToList();
+            await using var client = new ServiceBusClient(_options.ConnectionString);
+            await using var receiver = client.CreateReceiver(
+                _options.TopicName,
+                _options.EmailSubscriptionName,
+                new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
+
+            var messages = await receiver.PeekMessagesAsync(maxMessages, cancellationToken: timeoutCts.Token);
+            return messages.Select(m => new DeadLetterMessageDto(
+                m.SequenceNumber,
+                m.MessageId,
+                m.CorrelationId,
+                m.DeadLetterReason,
+                m.DeadLetterErrorDescription,
+                m.DeliveryCount,
+                m.EnqueuedTime,
+                m.Body.ToString())).ToList();
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("Timed out or canceled while peeking Service Bus DLQ.");
+            return [];
+        }
+        catch (ServiceBusException ex)
+        {
+            _logger.LogWarning(ex, "Service Bus error while peeking DLQ.");
+            return [];
+        }
     }
 
     public async Task<bool> ReplayAsync(long sequenceNumber, string actor, CancellationToken cancellationToken = default)
@@ -56,7 +72,6 @@ public sealed class ServiceBusDlqService : IServiceBusDlqService
             new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter, ReceiveMode = ServiceBusReceiveMode.PeekLock });
         await using var sender = client.CreateSender(_options.TopicName);
 
-        // Scan DLQ batch to locate matching sequence number
         var batch = await receiver.ReceiveMessagesAsync(50, TimeSpan.FromSeconds(3), cancellationToken);
         var target = batch.FirstOrDefault(m => m.SequenceNumber == sequenceNumber);
 
