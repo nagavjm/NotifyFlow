@@ -196,6 +196,7 @@ public sealed class UnknownReconciliationService : IUnknownReconciliationService
             await _quotaMonitor.ReleaseAsync(quota.ReservationId, cancellationToken);
         }
 
+        emailRequest.RetryCount += 1;
         emailRequest.UpdatedAtUtc = DateTime.UtcNow;
         _dbContext.EmailAuditLogs.Add(new EmailAuditLog
         {

@@ -5,11 +5,15 @@ using NotifyFlow.Common.Exceptions;
 using NotifyFlow.Email.Application.Interfaces;
 using NotifyFlow.Email.Domain.Entities;
 using NotifyFlow.Email.Domain.Enums;
+using NotifyFlow.Email.Infrastructure.Messaging;
 using NotifyFlow.Email.Infrastructure.Persistence;
 using NotifyFlow.Email.Infrastructure.Providers;
 using NotifyFlow.Email.Infrastructure.Quota;
 using NotifyFlow.Email.Infrastructure.Reconciliation;
+using NotifyFlow.Email.Infrastructure.Templates;
 using NotifyFlow.Email.Infrastructure.Webhooks;
+using NotifyFlow.Messaging.Contracts.Constants;
+using NotifyFlow.Messaging.Contracts.Events;
 
 namespace NotifyFlow.UnitTests;
 
@@ -143,5 +147,54 @@ public sealed class ReliabilityTests
         var resend = await reconciliation.ControlledResendAsync(req.Id, new ManualResendRequest(true, "Verified not delivered"), "Admin");
         Assert.True(resend.Succeeded);
         Assert.Equal("Submitted", resend.NewStatus);
+        Assert.Equal(1, req.RetryCount);
+    }
+
+    private sealed class FlakyEmailProvider : IEmailProvider
+    {
+        private int _calls;
+        public string ProviderName => "Brevo";
+
+        public Task<EmailSendResult> SendAsync(EmailSendRequest request, CancellationToken cancellationToken = default)
+        {
+            _calls++;
+            if (_calls <= 2)
+            {
+                return Task.FromResult(new EmailSendResult(ProviderOutcomeType.TransientFailure, ProviderName, HttpStatusCode: 503, ErrorMessage: "503 Service Unavailable"));
+            }
+            return Task.FromResult(new EmailSendResult(ProviderOutcomeType.Succeeded, ProviderName, ProviderMessageId: "<ok-after-retry>", HttpStatusCode: 201));
+        }
+    }
+
+    [Fact]
+    public async Task IdempotentHandler_Transient503ThenSuccess_PersistsPollyRetryCount()
+    {
+        await using var db = CreateDb(nameof(IdempotentHandler_Transient503ThenSuccess_PersistsPollyRetryCount));
+        await DefaultTemplateSeeder.SeedDefaultsAsync(db);
+
+        var handler = new IdempotentEmailEventHandler(
+            db,
+            new ScribanTemplateEngine(),
+            new FlakyEmailProvider(),
+            new ProviderQuotaMonitor(db, Options.Create(new QuotaOptions()), NullLogger<ProviderQuotaMonitor>.Instance),
+            NullLogger<IdempotentEmailEventHandler>.Instance);
+
+        var @event = new EmailRequestedEvent
+        {
+            EventId = "evt-retry-1",
+            EmailRequestId = "req-retry-1",
+            SourceService = "TicketService",
+            TemplateCode = TemplateCodes.TicketCreated,
+            RecipientEmail = "user@gmail.com",
+            DynamicData = new Dictionary<string, object?> { ["ticketId"] = "T-1", ["title"] = "Test", ["priority"] = "High" },
+            CorrelationId = "corr-retry-1"
+        };
+
+        var result = await handler.HandleAsync(@event, @event.EventId, 1);
+
+        Assert.Equal(MessageDisposition.Complete, result.Disposition);
+        var saved = await db.EmailRequests.SingleAsync();
+        Assert.Equal(EmailStatus.Submitted, saved.Status);
+        Assert.Equal(2, saved.RetryCount);
     }
 }

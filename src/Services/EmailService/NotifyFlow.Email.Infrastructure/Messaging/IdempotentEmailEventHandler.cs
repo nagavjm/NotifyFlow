@@ -15,6 +15,7 @@ namespace NotifyFlow.Email.Infrastructure.Messaging;
 
 public sealed class IdempotentEmailEventHandler : IEmailEventHandler
 {
+    private static readonly ResiliencePropertyKey<int> PollyRetryCountKey = new("PollyRetryCount");
     private readonly EmailDbContext _dbContext;
     private readonly ITemplateEngine _templateEngine;
     private readonly IEmailProvider _emailProvider;
@@ -51,6 +52,12 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                         return ValueTask.FromResult<TimeSpan?>(TimeSpan.FromSeconds(Math.Min(retryAfter, 30)));
                     }
                     return ValueTask.FromResult<TimeSpan?>(null);
+                },
+                OnRetry = args =>
+                {
+                    var current = args.Context.Properties.TryGetValue(PollyRetryCountKey, out var count) ? count : 0;
+                    args.Context.Properties.Set(PollyRetryCountKey, current + 1);
+                    return ValueTask.CompletedTask;
                 }
             })
             .AddCircuitBreaker(new CircuitBreakerStrategyOptions<EmailSendResult>
@@ -177,11 +184,12 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         // 8. Call Email Provider through Polly retry + circuit breaker
+        var resilienceContext = ResilienceContextPool.Shared.Get(cancellationToken);
         EmailSendResult sendResult;
         try
         {
             sendResult = await _resiliencePipeline.ExecuteAsync(
-                async ct => await _emailProvider.SendAsync(new EmailSendRequest(
+                async ctx => await _emailProvider.SendAsync(new EmailSendRequest(
                     emailRequest.EmailRequestId,
                     attemptId,
                     emailRequest.RecipientEmail,
@@ -189,20 +197,29 @@ public sealed class IdempotentEmailEventHandler : IEmailEventHandler
                     rendered.HtmlBody,
                     rendered.TextBody,
                     emailRequest.SourceService,
-                    emailRequest.CorrelationId), ct),
-                cancellationToken);
+                    emailRequest.CorrelationId), ctx.CancellationToken),
+                resilienceContext);
         }
         catch (BrokenCircuitException ex)
         {
+            var circuitRetries = resilienceContext.Properties.TryGetValue(PollyRetryCountKey, out var cr) ? cr : 0;
+            ResilienceContextPool.Shared.Return(resilienceContext);
             await _quotaMonitor.ReleaseAsync(quota.ReservationId, cancellationToken);
             attempt.Status = AttemptStatus.TransientFailed;
             attempt.CompletedAtUtc = DateTime.UtcNow;
             attempt.ErrorMessage = ex.Message;
             emailRequest.Status = EmailStatus.Deferred;
-            emailRequest.RetryCount += 1;
+            emailRequest.RetryCount += circuitRetries + 1;
             emailRequest.LastError = "Circuit breaker open for email provider.";
             await _dbContext.SaveChangesAsync(cancellationToken);
             return new EmailHandlingResult(MessageDisposition.Abandon, "CircuitBreakerOpen", ex.Message);
+        }
+
+        var pollyRetries = resilienceContext.Properties.TryGetValue(PollyRetryCountKey, out var retries) ? retries : 0;
+        ResilienceContextPool.Shared.Return(resilienceContext);
+        if (pollyRetries > 0)
+        {
+            emailRequest.RetryCount += pollyRetries;
         }
 
         attempt.CompletedAtUtc = DateTime.UtcNow;
