@@ -27,7 +27,7 @@ public sealed class ServiceBusDlqService : IServiceBusDlqService
         try
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
 
             await using var client = new ServiceBusClient(_options.ConnectionString);
             await using var receiver = client.CreateReceiver(
