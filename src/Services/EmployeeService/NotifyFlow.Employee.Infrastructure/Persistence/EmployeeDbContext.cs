@@ -18,7 +18,7 @@ public sealed class EmployeeDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.FullName).HasMaxLength(200).IsRequired();
             entity.Property(x => x.Email).HasMaxLength(320).IsRequired();
-            entity.HasIndex(x => x.Email).IsUnique();
+            entity.HasIndex(x => x.Email);
             entity.Property(x => x.Department).HasMaxLength(100).IsRequired();
         });
 
